@@ -27,6 +27,28 @@ function pause(durationMs: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, durationMs));
 }
 
+function isTransientHttpStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+export async function requestWithTransientRetry<T extends { status: number }>(
+  label: string,
+  request: () => Promise<T>,
+  wait: (durationMs: number) => Promise<void> = pause,
+  baseDelayMs = 1_500,
+  maxAttempts = 4
+): Promise<T> {
+  let response = await request();
+  for (let attempt = 1; isTransientHttpStatus(response.status) && attempt < maxAttempts; attempt += 1) {
+    const delayMs = baseDelayMs * attempt;
+    console.log(`${label} : HTTP ${response.status}, nouvelle tentative ${attempt + 1}/${maxAttempts} dans ${delayMs} ms…`);
+    await wait(delayMs);
+    response = await request();
+  }
+
+  return response;
+}
+
 export interface SearchRunResult {
   runDirectory: string;
   combinedPath: string;
@@ -130,11 +152,17 @@ async function performSearchAttempt(
   artifactDirectory?: string
 ): Promise<SearchAttemptResult> {
   console.log("Initialisation de la recherche via m_id=94…");
-  const initialization = await postFromPage(page, SEARCH_URL, buildSearchParameters(job, 1), false);
+  const retryDelayMs = Math.max(1_500, job.pagePauseMs);
+  const initialization = await requestWithTransientRetry(
+    "Initialisation m_id=94",
+    () => postFromPage(page, SEARCH_URL, buildSearchParameters(job, 1), false),
+    pause,
+    retryDelayMs
+  );
   assertSuccessfulResponse(initialization, "Initialisation m_id=94");
   await assertLiveAuthenticatedSession(page, "Initialisation m_id=94");
   console.log(`Initialisation réussie : HTTP ${initialization.status}, ${initialization.contentType || "type inconnu"}.`);
-  const initializationPauseMs = Math.max(1_500, job.pagePauseMs);
+  const initializationPauseMs = retryDelayMs;
   console.log(`Pause de ${initializationPauseMs} ms pour laisser Faune-France préparer les résultats…`);
   await pause(initializationPauseMs);
 
@@ -146,7 +174,12 @@ async function performSearchAttempt(
 
   const fetchPage = async (pageNumber: number) => {
     console.log(`Récupération de la page ${pageNumber}/${job.maxPages} via m_id=1351…`);
-    let response = await getFromPage(page, buildSearchParameters(job, pageNumber));
+    let response = await requestWithTransientRetry(
+      `Résultats page ${pageNumber}`,
+      () => getFromPage(page, buildSearchParameters(job, pageNumber)),
+      pause,
+      retryDelayMs
+    );
     if (response.status === 200 && response.body.trim() === "") {
       console.log(`Page ${pageNumber} encore vide côté Faune-France, nouvelle tentative unique après ${initializationPauseMs} ms…`);
       await pause(initializationPauseMs);

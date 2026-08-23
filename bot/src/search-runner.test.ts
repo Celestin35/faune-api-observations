@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SessionExpiredError } from "./faune-france.js";
-import { applyImportLimit, runWithAuthenticationRetry, splitDateRange } from "./search-runner.js";
+import { applyImportLimit, requestWithTransientRetry, runWithAuthenticationRetry, splitDateRange } from "./search-runner.js";
 
 test("une longue recherche est découpée en périodes de 31 jours sans trou ni chevauchement", () => {
   assert.deepEqual(splitDateRange("2026-01-01", "2026-03-05"), [
@@ -25,6 +25,34 @@ test("le plafond est global et coupe exactement la dernière page utile", () => 
     shouldStop: true,
     truncated: false
   });
+});
+
+test("les réponses HTTP transitoires sont retentées avec une attente progressive", async () => {
+  const statuses = [502, 429, 200];
+  const waits: number[] = [];
+
+  const response = await requestWithTransientRetry(
+    "Résultats page 24",
+    async () => ({ status: statuses.shift() ?? 200 }),
+    async (durationMs) => { waits.push(durationMs); },
+    1_500
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(waits, [1_500, 3_000]);
+});
+
+test("une erreur HTTP permanente est rendue après quatre tentatives", async () => {
+  let attempts = 0;
+  const response = await requestWithTransientRetry(
+    "Résultats page 24",
+    async () => { attempts += 1; return { status: 503 }; },
+    async () => {},
+    1
+  );
+
+  assert.equal(response.status, 503);
+  assert.equal(attempts, 4);
 });
 
 for (const step of ["Initialisation m_id=94", "Résultats page 2"]) {
