@@ -8,6 +8,7 @@
         <NuxtLink to="/recherches">Recherches</NuxtLink>
         <NuxtLink to="/surveillances">Surveillances</NuxtLink>
         <NuxtLink to="/imports">Imports</NuxtLink>
+        <NuxtLink to="/administration">Administration</NuxtLink>
       </nav>
     </header>
     <main><NuxtPage /></main>

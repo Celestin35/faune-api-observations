@@ -8,6 +8,7 @@ use App\Models\ImportJob;
 use App\Models\MonitoringRule;
 use App\Models\Observation;
 use App\Models\ObservationSource;
+use App\Services\Biodiversity\VpnSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -74,6 +75,23 @@ final class ExternalFetchJobApiTest extends TestCase
             'id' => $job->id,
             'status' => ExternalFetchJob::STATUS_CLAIMED,
         ]);
+    }
+
+    #[Test]
+    public function a_claim_receives_the_current_vpn_override_without_changing_existing_claims(): void
+    {
+        $first = $this->createJob();
+        $second = $this->createJob();
+        (new VpnSettings)->save(['faune-france' => true]);
+
+        $this->bot()->postJson("/api/bot/jobs/{$first->id}/claim")
+            ->assertOk()->assertJsonPath('vpnEnabled', true)->assertJsonMissingPath('job.vpnEnabled');
+
+        (new VpnSettings)->save(['faune-france' => false]);
+        $this->app->forgetScopedInstances();
+        $this->bot()->postJson("/api/bot/jobs/{$second->id}/claim")
+            ->assertOk()->assertJsonPath('vpnEnabled', false);
+        $this->postJson("/api/bot/jobs/{$first->id}/claim")->assertConflict();
     }
 
     #[Test]

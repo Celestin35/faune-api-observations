@@ -53,8 +53,7 @@ test("persistent Firefox uses the selected proxy and fails without switching to 
     await directContext.close();
   }
 
-  process.env.VPN_FAUNE_FRANCE_ENABLED = "true";
-  const proxyContext = await launchFirefox(true, profile);
+  const proxyContext = await launchFirefox(true, profile, true);
   try {
     const page = await proxyContext.newPage();
     assert.equal(await (await page.goto(url))?.text(), "proxy");
@@ -71,8 +70,8 @@ test("persistent Firefox uses the selected proxy and fails without switching to 
     await proxyContext.close();
   }
 
-  process.env.VPN_FAUNE_FRANCE_ENABLED = "false";
-  const restoredContext = await launchFirefox(true, profile);
+  process.env.VPN_FAUNE_FRANCE_ENABLED = "true";
+  const restoredContext = await launchFirefox(true, profile, false);
   try {
     const page = await restoredContext.newPage();
     assert.equal(await (await page.goto(url))?.text(), "direct");

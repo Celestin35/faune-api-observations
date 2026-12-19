@@ -107,6 +107,23 @@ Gluetun fournit un proxy HTTP CONNECT sur `http://vpn-proxy:8888` aux conteneurs
 
 7. **Revenir en arrière.** Si l’IP du VPS est acceptable, remettre le drapeau concerné à `false` et redéployer pour reprendre en direct. Si cette IP doit rester masquée, conserver le drapeau à `true` et suspendre les tâches ou surveillances concernées pendant la réparation. Pour restaurer le Compose précédent, redéployer la révision précédente de l’application, puis arrêter Gluetun uniquement si aucun autre projet ne l’utilise. Conserver le bridge tant que des conteneurs y sont rattachés.
 
+## Administration depuis l’application
+
+Au premier déploiement de cette version, appliquer les migrations Laravel avec `php artisan migrate --force` et définir `VPN_ADMIN_TOKEN_HASH` dans les variables du projet applicatif Coolify. Le projet utilise un jeton administrateur dédié à cette page. Générer un jeton aléatoire avec `openssl rand -hex 32` sur un poste de confiance, le conserver dans un gestionnaire de mots de passe et renseigner uniquement son empreinte SHA-256 dans Coolify.
+
+```bash
+read -rsp 'Jeton administrateur aléatoire : ' vpn_admin_token
+printf '\n'
+printf '%s' "$vpn_admin_token" | sha256sum | cut -d ' ' -f 1
+unset vpn_admin_token
+```
+
+Ouvrir **Administration → Réseau et VPN** via HTTPS et saisir le jeton. L’interface le conserve en mémoire jusqu’au verrouillage ou au changement de page. Les routes Laravel refusent l’accès tant que l’empreinte est absente. Configurer le jeton et appliquer les migrations lors du même déploiement que la mise à jour des workers. Les changements effectués ensuite dans l’interface prennent effet sans redémarrage.
+
+La page affiche le dernier test enregistré, sans sondage automatique. Le bouton autorise une requête au plus par minute vers une [destination neutre](https://developers.cloudflare.com/privacy-proxy/get-started/), via le proxy uniquement. Le pays est estimé d’après l’adresse de sortie. L’état affiché décrit la dernière sonde et ne valide pas à lui seul une coupure WireGuard.
+
+Les réglages enregistrés remplacent les valeurs d’environnement par source. Une opération Laravel conserve son réglage à partir de sa première lecture et le worker Faune-France fixe le sien à la réservation. Les commandes autonomes du bot lancées hors du worker continuent de prendre leurs réglages dans leur environnement. Pour revenir en direct, désactiver la source dans l’interface en tenant compte de l’exposition de l’IP du VPS. Les quotas, refus et validations interactives des fournisseurs continuent de s’appliquer.
+
 ## Raccorder un autre projet
 
 Déclarer `vpn-egress` comme réseau externe par son nom exact, garder le réseau applicatif existant, puis rattacher uniquement les clients concernés. Donner au bridge VPN une priorité de passerelle inférieure au réseau existant. Configurer explicitement `http://vpn-proxy:8888` pour les appels ou sessions retenus et reproduire les tests avec et sans proxy. L’accès repose sur la présence sur le bridge, réservé aux projets de confiance. Un client qui requiert une interdiction réseau de toute autre sortie a besoin d’une isolation supplémentaire.

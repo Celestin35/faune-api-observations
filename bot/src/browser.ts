@@ -2,8 +2,8 @@ import { fileURLToPath } from "node:url";
 import { firefox } from "playwright";
 import { PROFILE_DIR } from "./config.js";
 
-export function launchFirefox(headless: boolean, profileDirectory = PROFILE_DIR) {
-  const enabled = (process.env.VPN_FAUNE_FRANCE_ENABLED ?? "false").trim().toLowerCase();
+export function launchFirefox(headless: boolean, profileDirectory = PROFILE_DIR, vpnEnabled?: boolean) {
+  const enabled = (vpnEnabled?.toString() ?? process.env.VPN_FAUNE_FRANCE_ENABLED ?? "false").trim().toLowerCase();
   if (enabled === "false") {
     return firefox.launchPersistentContext(profileDirectory, { headless });
   }

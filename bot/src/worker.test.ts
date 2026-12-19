@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LaravelBotApi } from "./api-client.js";
 import type { BatchResponse, WorkerApi, WorkerProgress } from "./api-client.js";
 import type { SearchJob } from "./job.js";
 import type { SearchRunResult } from "./search-runner.js";
@@ -144,4 +145,24 @@ test("un échec d’authentification est transmis à Laravel puis une tâche sui
   assert.match(api.failed[0]?.message ?? "", /^AUTH_LOGIN_FAILED:/);
   assert.equal(second.status, "completed");
   assert.deepEqual(api.completed, ["42"]);
+});
+
+test("la réservation lit le réglage VPN pour chaque tâche, sans modifier la précédente", async () => {
+  let setting: boolean | string | null = true;
+  const api = new LaravelBotApi(
+    { apiUrl: "http://app:8000", token: "test", pollIntervalMs: 1000 },
+    async (input) => {
+      assert.equal(input, "http://app:8000/api/bot/jobs/42/claim");
+      return Response.json({ job: job(), vpnEnabled: setting });
+    }
+  );
+
+  const previous = await api.claim("42");
+  setting = false;
+  assert.equal((await api.claim("42")).vpnEnabled, false);
+  assert.equal(previous.vpnEnabled, true);
+  setting = null;
+  assert.equal((await api.claim("42")).vpnEnabled, undefined);
+  setting = "false";
+  await assert.rejects(api.claim("42"), /réglage VPN invalide/);
 });

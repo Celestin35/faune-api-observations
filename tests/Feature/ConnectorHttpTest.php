@@ -6,6 +6,7 @@ use App\Services\Biodiversity\Data\OccurrenceQuery;
 use App\Services\Biodiversity\Sources\GbifConnector;
 use App\Services\Biodiversity\Sources\INaturalistConnector;
 use App\Services\Biodiversity\Sources\ObisConnector;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
@@ -13,6 +14,8 @@ use Tests\TestCase;
 
 final class ConnectorHttpTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();

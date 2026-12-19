@@ -3,11 +3,14 @@
 namespace Tests\Unit;
 
 use App\Services\Biodiversity\OutboundProxy;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\TestCase;
 
 final class OutboundProxyTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_disabled_sources_ignore_the_proxy_configuration(): void
     {
         config(['biodiversity.vpn.proxy_url' => 'invalid']);

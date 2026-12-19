@@ -9,10 +9,16 @@ final class OutboundProxy
     /** @return array<string, mixed> */
     public static function options(string $source): array
     {
-        if (! config('biodiversity.vpn.enabled.'.$source, false)) {
+        if (! app(VpnSettings::class)->enabled($source)) {
             return [];
         }
 
+        return self::requiredOptions();
+    }
+
+    /** @return array{proxy: string} */
+    public static function requiredOptions(): array
+    {
         $url = trim((string) config('biodiversity.vpn.proxy_url'));
         $parts = parse_url($url);
         if (! $parts || ($parts['scheme'] ?? null) !== 'http'

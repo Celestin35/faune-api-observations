@@ -87,8 +87,13 @@ export class LaravelBotApi implements WorkerApi {
   }
 
   async claim(jobId: string): Promise<SearchJob> {
-    const response = await this.request("POST", `/api/bot/jobs/${encodeURIComponent(jobId)}/claim`) as { job?: unknown };
-    return validateSearchJob(response.job);
+    const response = await this.request("POST", `/api/bot/jobs/${encodeURIComponent(jobId)}/claim`) as { job?: unknown; vpnEnabled?: unknown };
+    const job = validateSearchJob(response.job);
+    if (response.vpnEnabled == null) return job;
+    if (typeof response.vpnEnabled !== "boolean") {
+      throw new Error("Laravel a renvoyé un réglage VPN invalide.");
+    }
+    return { ...job, vpnEnabled: response.vpnEnabled };
   }
 
   async sendResults(jobId: string, batchNumber: number, isLastBatch: boolean, observations: unknown[]): Promise<BatchResponse> {

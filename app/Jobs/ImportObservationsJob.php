@@ -11,6 +11,7 @@ use App\Services\Biodiversity\SearchDefinition;
 use App\Services\Biodiversity\SearchQueryFactory;
 use App\Services\Biodiversity\Sources\GbifConnector;
 use App\Services\Biodiversity\Sources\INaturalistConnector;
+use App\Services\Biodiversity\VpnSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -34,6 +35,7 @@ final class ImportObservationsJob implements ShouldQueue
         if ($import->status === 'cancelled') {
             return;
         }
+        app(VpnSettings::class)->override($import->source);
         $import->update([
             'status' => 'running',
             'progress_stage' => 'saving',

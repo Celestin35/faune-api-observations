@@ -14,6 +14,8 @@ use App\Http\Controllers\PanelFeedController;
 use App\Http\Controllers\ScopedObservationController;
 use App\Http\Controllers\SearchEstimateController;
 use App\Http\Controllers\TaxonController;
+use App\Http\Controllers\VpnSettingsController;
+use App\Http\Middleware\EnsureVpnAdministrator;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/dashboard', DashboardController::class);
@@ -36,6 +38,12 @@ Route::post('/monitoring/{monitoring}/sync', [MonitoringRuleController::class, '
 Route::apiResource('/monitoring', MonitoringRuleController::class)->parameters(['monitoring' => 'monitoring']);
 Route::get('/panels/feed', PanelFeedController::class);
 Route::post('/biodiversity/faune-france/occurrences', FauneFranceOccurrenceController::class);
+
+Route::prefix('/admin/vpn')->middleware(EnsureVpnAdministrator::class)->group(function (): void {
+    Route::get('/', [VpnSettingsController::class, 'show']);
+    Route::patch('/', [VpnSettingsController::class, 'update']);
+    Route::post('/test', [VpnSettingsController::class, 'test']);
+});
 
 Route::prefix('/bot')->middleware('faune-france.bot')->group(function (): void {
     Route::get('/jobs/next', [ExternalFetchJobController::class, 'next']);

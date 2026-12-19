@@ -272,7 +272,7 @@ export async function runSearchJob(
     : `${job.filter.label} (toutes les espèces, sp_tg=${job.filter.taxonomicGroupId})`;
   console.log(`Recherche : ${taxonDescription}, ${job.dateFrom} → ${job.dateTo}, ${spatialDescription}.`);
 
-  const context = await launchFirefox(headless);
+  const context = await launchFirefox(headless, PROFILE_DIR, job.vpnEnabled);
   try {
     const page = context.pages()[0] ?? await context.newPage();
     const authenticator = new FauneFranceAuthenticator();

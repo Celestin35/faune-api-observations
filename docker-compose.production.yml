@@ -1,3 +1,26 @@
+x-laravel-environment: &laravel_environment
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY}
+  APP_URL: ${APP_URL}
+  LOG_CHANNEL: stderr
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: ${POSTGRES_DB}
+  DB_USERNAME: ${POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+  QUEUE_CONNECTION: database
+  VPN_PROXY_URL: ${VPN_PROXY_URL:-http://vpn-proxy:8888}
+  VPN_GBIF_ENABLED: ${VPN_GBIF_ENABLED:-false}
+  VPN_INATURALIST_ENABLED: ${VPN_INATURALIST_ENABLED:-false}
+  VPN_OBIS_ENABLED: ${VPN_OBIS_ENABLED:-false}
+  VPN_IGN_ENABLED: ${VPN_IGN_ENABLED:-false}
+  VPN_GEO_API_ENABLED: ${VPN_GEO_API_ENABLED:-false}
+  FAUNE_FRANCE_TOKEN: ${FAUNE_FRANCE_TOKEN:-}
+  FAUNE_FRANCE_BOT_TOKEN: ${FAUNE_FRANCE_BOT_TOKEN:-}
+  VPN_FAUNE_FRANCE_ENABLED: ${VPN_FAUNE_FRANCE_ENABLED:-false}
+
 services:
   postgres:
     image: postgis/postgis:17-3.5
@@ -19,27 +42,9 @@ services:
       context: .
       dockerfile: Dockerfile.production
     image: observations-api-app:production
-    environment: &laravel_environment
-      APP_ENV: production
-      APP_DEBUG: "false"
-      APP_KEY: ${APP_KEY}
-      APP_URL: ${APP_URL}
-      LOG_CHANNEL: stderr
-      DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_DATABASE: ${POSTGRES_DB}
-      DB_USERNAME: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      QUEUE_CONNECTION: database
-      VPN_PROXY_URL: ${VPN_PROXY_URL:-http://vpn-proxy:8888}
-      VPN_GBIF_ENABLED: ${VPN_GBIF_ENABLED:-false}
-      VPN_INATURALIST_ENABLED: ${VPN_INATURALIST_ENABLED:-false}
-      VPN_OBIS_ENABLED: ${VPN_OBIS_ENABLED:-false}
-      VPN_IGN_ENABLED: ${VPN_IGN_ENABLED:-false}
-      VPN_GEO_API_ENABLED: ${VPN_GEO_API_ENABLED:-false}
-      FAUNE_FRANCE_TOKEN: ${FAUNE_FRANCE_TOKEN:-}
-      FAUNE_FRANCE_BOT_TOKEN: ${FAUNE_FRANCE_BOT_TOKEN:-}
+    environment:
+      <<: *laravel_environment
+      VPN_ADMIN_TOKEN_HASH: ${VPN_ADMIN_TOKEN_HASH:-}
     depends_on:
       postgres:
         condition: service_healthy

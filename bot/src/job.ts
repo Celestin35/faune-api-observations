@@ -27,6 +27,7 @@ interface SearchJobBase {
   importLimit: number;
   maxPages: number;
   pagePauseMs: number;
+  vpnEnabled?: boolean;
 }
 
 export interface RadiusSearchZone {

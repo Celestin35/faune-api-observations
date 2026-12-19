@@ -24,8 +24,10 @@ return [
     'map_observation_limit' => min(30000, max(1000, (int) env('MAP_OBSERVATION_LIMIT', 30000))),
     'inaturalist_gbif_dataset_key' => env('INATURALIST_GBIF_DATASET_KEY', '50c9509d-22c7-4a22-a47d-8c48425ef4a7'),
     'vpn' => [
+        'admin_token_hash' => env('VPN_ADMIN_TOKEN_HASH'),
         'proxy_url' => env('VPN_PROXY_URL', 'http://vpn-proxy:8888'),
         'enabled' => [
+            'faune-france' => env('VPN_FAUNE_FRANCE_ENABLED', false),
             'gbif' => env('VPN_GBIF_ENABLED', false),
             'inaturalist' => env('VPN_INATURALIST_ENABLED', false),
             'obis' => env('VPN_OBIS_ENABLED', false),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ExternalFetchJob;
 use App\Models\ImportJob;
 use App\Models\MonitoringRule;
+use App\Services\Biodiversity\VpnSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +24,9 @@ final class ExternalFetchJobController
         return response()->json(['job' => $job?->botPayload()]);
     }
 
-    public function claim(ExternalFetchJob $job): JsonResponse
+    public function claim(ExternalFetchJob $job, VpnSettings $vpn): JsonResponse
     {
+        $vpnEnabled = $vpn->override('faune-france');
         $claimed = ExternalFetchJob::query()
             ->whereKey($job->getKey())
             ->where('source', 'faune-france')
@@ -42,7 +44,7 @@ final class ExternalFetchJobController
         }
         $this->startImport($job->fresh());
 
-        return response()->json(['job' => $job->fresh()->botPayload()]);
+        return response()->json(['job' => $job->fresh()->botPayload(), 'vpnEnabled' => $vpnEnabled]);
     }
 
     public function complete(Request $request, ExternalFetchJob $job): JsonResponse
