@@ -44,9 +44,9 @@ class FakePage {
   passwordValue = "";
   rememberChecked = false;
 
-  constructor(public state: PageState, public readonly acceptCredentials = true) {}
+  constructor(public state: PageState, public readonly acceptCredentials = true, private readonly status = 200) {}
 
-  async goto(): Promise<null> { return null; }
+  async goto(): Promise<{ status: () => number }> { return { status: () => this.status }; }
   async evaluate(): Promise<boolean> { return this.state === "valid"; }
   async waitForNavigation(): Promise<null> { return null; }
 
@@ -115,6 +115,18 @@ test("un formulaire introuvable produit AUTH_FORM_NOT_FOUND", async () => {
   const auth = new FauneFranceAuthenticator({ environment: credentials, logger: logger() });
   await assert.rejects(auth.ensureAuthenticated(page(new FakePage("form-missing"))), (error: unknown) =>
     error instanceof FauneFranceAuthError && error.code === "AUTH_FORM_NOT_FOUND");
+});
+
+test("un refus HTTP du portail est signalé avant toute tentative de connexion", async () => {
+  const fake = new FakePage("login", true, 403);
+  const auth = new FauneFranceAuthenticator({ environment: credentials, logger: logger() });
+
+  await assert.rejects(auth.ensureAuthenticated(page(fake)), (error: unknown) =>
+    error instanceof FauneFranceAuthError && error.code === "AUTH_PORTAL_HTTP_ERROR"
+      && error.message.includes("HTTP 403"));
+  assert.equal(auth.attempts, 0);
+  assert.equal(fake.emailValue, "");
+  assert.equal(fake.passwordValue, "");
 });
 
 test("des identifiants refusés produisent AUTH_LOGIN_FAILED", async () => {

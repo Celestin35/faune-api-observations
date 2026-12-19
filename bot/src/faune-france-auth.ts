@@ -2,6 +2,7 @@ import type { Locator, Page } from "playwright";
 import { BASE_URL, pageShowsAuthenticatedSession } from "./faune-france.js";
 
 export type AuthErrorCode =
+  | "AUTH_PORTAL_HTTP_ERROR"
   | "AUTH_CREDENTIALS_MISSING"
   | "AUTH_FORM_NOT_FOUND"
   | "AUTH_LOGIN_FAILED"
@@ -149,7 +150,17 @@ export class FauneFranceAuthenticator {
   }
 
   async ensureAuthenticated(page: Page): Promise<void> {
-    await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: this.navigationTimeoutMs });
+    const response = await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: this.navigationTimeoutMs });
+    const status = response?.status();
+    if (status !== undefined && status >= 400) {
+      throw new FauneFranceAuthError(
+        "AUTH_PORTAL_HTTP_ERROR",
+        status === 403
+          ? "Faune-France refuse l’accès depuis le serveur (HTTP 403)."
+          : `Faune-France est inaccessible depuis le serveur (HTTP ${status}).`
+      );
+    }
+
     if (await pageShowsAuthenticatedSession(page)) {
       this.logger.log("Session Faune-France valide");
       return;
