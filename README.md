@@ -154,3 +154,4 @@ Le scheduler enrichit progressivement les coordonnées publiques exactes avec l�
 - [Déduplication](docs/deduplication.md)
 - [Exploration et observations : implémentation](docs/observations-exploration-implementation.md)
 - [Audit initial des API](docs/api-audit.md)
+- [VPN sortant sélectif et déploiement Coolify](docs/vpn-egress.md)

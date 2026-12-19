@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Biodiversity\OutboundProxy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ final class AddressAutocompleteController
 
         try {
             $results = Cache::remember($cacheKey, now()->addDay(), function () use ($query, $limit): array {
-                $response = Http::acceptJson()->timeout(5)->retry(2, 150, throw: false)->get(
+                $response = Http::withOptions(OutboundProxy::options('ign'))->acceptJson()->timeout(5)->retry(2, 150, throw: false)->get(
                     (string) config('biodiversity.geocoding_autocomplete_url'),
                     [
                         'text' => $query,

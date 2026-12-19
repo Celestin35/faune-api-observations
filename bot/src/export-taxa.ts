@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { firefox } from "playwright";
+import { launchFirefox } from "./browser.js";
 import { OUTPUT_DIR, PROFILE_DIR } from "./config.js";
 import { FauneFranceAuthenticator } from "./faune-france-auth.js";
 import { readFauneFranceTaxonCatalog } from "./faune-france-taxa.js";
@@ -26,7 +26,7 @@ async function main(): Promise<void> {
   const config = argumentsConfig(process.argv.slice(2));
   await mkdir(PROFILE_DIR, { recursive: true });
   await mkdir(path.dirname(config.output), { recursive: true });
-  const context = await firefox.launchPersistentContext(PROFILE_DIR, { headless: config.headless });
+  const context = await launchFirefox(config.headless);
   try {
     const page = context.pages()[0] ?? await context.newPage();
     await new FauneFranceAuthenticator().ensureAuthenticated(page);

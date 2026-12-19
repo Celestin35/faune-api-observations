@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import { firefox } from "playwright";
+import { launchFirefox } from "./browser.js";
 import { PROFILE_DIR } from "./config.js";
 import { BASE_URL, pageClearlyShowsLogin, pageShowsAuthenticatedSession } from "./faune-france.js";
 
@@ -10,12 +10,11 @@ async function main(): Promise<void> {
   console.log(`Profil Playwright dédié : ${PROFILE_DIR}`);
   console.log("Aucun identifiant n’est lu par ce script : saisissez-les uniquement dans la page Faune-France.");
 
-  const context = await firefox.launchPersistentContext(PROFILE_DIR, { headless: false });
-  const page = context.pages()[0] ?? await context.newPage();
-  await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 45_000 });
-
+  const context = await launchFirefox(false);
   const readline = createInterface({ input, output });
   try {
+    const page = context.pages()[0] ?? await context.newPage();
+    await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 45_000 });
     await readline.question("Connectez-vous manuellement dans Firefox, puis appuyez sur Entrée ici pour enregistrer et fermer la session… ");
     if (await pageClearlyShowsLogin(page)) {
       throw new Error("La page affiche toujours le formulaire de connexion. La session n’a pas été enregistrée.");

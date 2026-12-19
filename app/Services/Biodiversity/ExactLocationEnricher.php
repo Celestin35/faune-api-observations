@@ -87,7 +87,7 @@ final class ExactLocationEnricher
         }
 
         try {
-            $response = Http::acceptJson()->timeout(15)->retry(2, 250, throw: false)->get(
+            $response = Http::withOptions(OutboundProxy::options('ign'))->acceptJson()->timeout(15)->retry(2, 250, throw: false)->get(
                 (string) config('biodiversity.elevation_url'),
                 [
                     'lon' => $observations->pluck('longitude')->implode('|'),
@@ -128,7 +128,7 @@ final class ExactLocationEnricher
     private function administrativeLocation(Observation $observation): ?array
     {
         try {
-            $response = Http::acceptJson()->timeout(8)->retry(2, 200, throw: false)->get(
+            $response = Http::withOptions(OutboundProxy::options('geo-api'))->acceptJson()->timeout(8)->retry(2, 200, throw: false)->get(
                 (string) config('biodiversity.administrative_geocoding_url'),
                 [
                     'lat' => $observation->latitude,

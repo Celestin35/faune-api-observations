@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { firefox } from "playwright";
+import { launchFirefox } from "./browser.js";
 import { OUTPUT_DIR, PROFILE_DIR } from "./config.js";
 import {
   assertLiveAuthenticatedSession,
@@ -272,7 +272,7 @@ export async function runSearchJob(
     : `${job.filter.label} (toutes les espèces, sp_tg=${job.filter.taxonomicGroupId})`;
   console.log(`Recherche : ${taxonDescription}, ${job.dateFrom} → ${job.dateTo}, ${spatialDescription}.`);
 
-  const context = await firefox.launchPersistentContext(PROFILE_DIR, { headless });
+  const context = await launchFirefox(headless);
   try {
     const page = context.pages()[0] ?? await context.newPage();
     const authenticator = new FauneFranceAuthenticator();

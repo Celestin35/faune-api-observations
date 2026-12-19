@@ -3,6 +3,7 @@
 namespace App\Services\Biodiversity\Sources;
 
 use App\Services\Biodiversity\Exceptions\SourceRequestException;
+use App\Services\Biodiversity\OutboundProxy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -35,6 +36,7 @@ abstract class AbstractHttpConnector
 
             try {
                 $response = Http::baseUrl($this->baseUrl())
+                    ->withOptions(OutboundProxy::options($this->key()))
                     ->acceptJson()
                     ->withUserAgent((string) config('biodiversity.user_agent'))
                     ->timeout((int) config('biodiversity.timeout_seconds', 15))
