@@ -70,16 +70,21 @@ async function load(silent = false) {
 }
 
 async function syncNow() {
-  if (!monitoring.value) return
+  if (!monitoring.value || syncing.value) return
   syncing.value = true
   message.value = ''
   error.value = ''
   try {
-    await api(`/monitoring/${monitoring.value.id}/sync`, { method: 'POST' })
+    await api(`/monitoring/${monitoring.value.id}/sync`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+    })
     message.value = 'Synchronisation planifiée.'
     await load(true)
   } catch (exception: any) {
-    error.value = exception.data?.message || exception.message || 'Impossible de planifier la synchronisation.'
+    error.value = exception.statusCode === 409
+      ? 'Une synchronisation de cette surveillance est déjà en cours.'
+      : exception.data?.message || 'Impossible de planifier la synchronisation.'
   } finally {
     syncing.value = false
   }

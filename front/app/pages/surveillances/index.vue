@@ -41,6 +41,7 @@ const areas = ref<GeographicArea[]>([])
 const message = ref('')
 const error = ref('')
 const deletingRuleId = ref<number | null>(null)
+const syncingRuleIds = reactive(new Set<number>())
 
 const areaNames = computed(() => new Map(areas.value.map(area => [area.code, area.name])))
 
@@ -83,14 +84,23 @@ async function toggle(rule: MonitoringRule) {
 }
 
 async function sync(rule: MonitoringRule) {
+  if (syncingRuleIds.has(rule.id)) return
+  syncingRuleIds.add(rule.id)
   message.value = ''
   error.value = ''
   try {
-    await api(`/monitoring/${rule.id}/sync`, { method: 'POST' })
+    await api(`/monitoring/${rule.id}/sync`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+    })
     message.value = `Synchronisation ${rule.name} planifiée.`
     await load()
   } catch (exception: any) {
-    error.value = exception.data?.message || exception.message || 'Impossible de planifier la synchronisation.'
+    error.value = exception.statusCode === 409
+      ? `Une synchronisation de « ${rule.name} » est déjà en cours.`
+      : exception.data?.message || 'Impossible de planifier la synchronisation.'
+  } finally {
+    syncingRuleIds.delete(rule.id)
   }
 }
 
@@ -146,7 +156,9 @@ await load()
         <small>Prochaine : {{ rule.next_sync_at || 'à planifier' }}</small>
         <div class="actions">
           <NuxtLink :to="`/surveillances/${rule.id}`"><button>Voir l’historique</button></NuxtLink>
-          <button class="secondary" :disabled="deletingRuleId === rule.id" @click="sync(rule)">Synchroniser</button>
+          <button class="secondary" :disabled="deletingRuleId === rule.id || syncingRuleIds.has(rule.id)" @click="sync(rule)">
+            {{ syncingRuleIds.has(rule.id) ? 'Planification…' : 'Synchroniser' }}
+          </button>
           <button class="secondary" :disabled="deletingRuleId === rule.id" @click="toggle(rule)">{{ rule.is_active ? 'Désactiver' : 'Activer' }}</button>
           <button
             class="danger"
