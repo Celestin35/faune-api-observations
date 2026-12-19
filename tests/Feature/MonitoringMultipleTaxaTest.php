@@ -55,7 +55,9 @@ final class MonitoringMultipleTaxaTest extends TestCase
         self::assertSame([1, 3, 4, 7, 8, 11, 21], ExternalFetchJob::query()->orderBy('id')->get()
             ->map(fn (ExternalFetchJob $job): int => $job->payload['filter']['taxonomicGroupId'])->all());
         self::assertTrue(ExternalFetchJob::all()->every(fn (ExternalFetchJob $job): bool => $job->payload['dateFrom'] === '2026-08-18'));
-        $this->postJson("/api/monitoring/{$rule->id}/sync")->assertConflict();
+        $this->post("/api/monitoring/{$rule->id}/sync")
+            ->assertConflict()
+            ->assertJsonPath('message', 'Une synchronisation de cette surveillance est déjà en cours.');
     }
 
     #[Test]

@@ -75,10 +75,7 @@ async function syncNow() {
   message.value = ''
   error.value = ''
   try {
-    await api(`/monitoring/${monitoring.value.id}/sync`, {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-    })
+    await api(`/monitoring/${monitoring.value.id}/sync`, { method: 'POST' })
     message.value = 'Synchronisation planifiée.'
     await load(true)
   } catch (exception: any) {

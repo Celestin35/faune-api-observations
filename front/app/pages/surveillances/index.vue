@@ -89,10 +89,7 @@ async function sync(rule: MonitoringRule) {
   message.value = ''
   error.value = ''
   try {
-    await api(`/monitoring/${rule.id}/sync`, {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-    })
+    await api(`/monitoring/${rule.id}/sync`, { method: 'POST' })
     message.value = `Synchronisation ${rule.name} planifiée.`
     await load()
   } catch (exception: any) {

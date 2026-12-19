@@ -129,7 +129,9 @@ final class MonitoringRuleController
 
     public function sync(MonitoringRule $monitoring, MonitoringSynchronizer $synchronizer): JsonResponse
     {
-        abort_if($monitoring->hasSynchronizationInProgress(), 409, 'Une synchronisation de cette surveillance est déjà en cours.');
+        if ($monitoring->hasSynchronizationInProgress()) {
+            return response()->json(['message' => 'Une synchronisation de cette surveillance est déjà en cours.'], 409);
+        }
 
         return response()->json(['data' => $synchronizer->sync($monitoring)], 202);
     }
