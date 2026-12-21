@@ -11,7 +11,8 @@ type Location = {
 
 const props = defineProps<{ location: Location }>()
 const element = ref<HTMLDivElement>()
-const background = ref<MapBackground>('standard')
+const { user } = useAuth()
+const background = ref<MapBackground>(user.value?.map_background ?? 'standard')
 let map: Map | undefined
 
 const hasPublicPoint = computed(() =>
@@ -64,6 +65,7 @@ function initializeMap() {
   })
   map.addControl(new maplibregl.NavigationControl(), 'top-right')
   map.on('load', () => {
+    if (map) setMapBackground(map, background.value)
     if (props.location.status === 'approximate' && props.location.uncertaintyM && props.location.uncertaintyM > 0) {
       map!.addSource('uncertainty', {
         type: 'geojson',

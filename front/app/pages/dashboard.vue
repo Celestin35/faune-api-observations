@@ -3,7 +3,7 @@ const api = useApi()
 const { data, error, refresh } = await useAsyncData('dashboard', () => api<any>('/dashboard'))
 </script>
 <template>
-  <section><h1>Tableau de bord</h1><p class="muted">État de la collection locale et des synchronisations.</p>
+  <section><h1>Tableau de bord</h1><p class="muted">Vos observations, surveillances et imports.</p>
     <p v-if="error" class="error">{{ error.message }}</p>
     <div class="grid">
       <article class="card"><div class="stat">{{ data?.observations ?? '—' }}</div>observations canoniques</article>

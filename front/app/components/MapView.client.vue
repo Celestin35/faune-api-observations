@@ -23,7 +23,8 @@ type Observation = {
 
 const props = defineProps<{ observations: Observation[]; returnTo?: string }>()
 const element = ref<HTMLDivElement>()
-const background = ref<MapBackground>('standard')
+const { user } = useAuth()
+const background = ref<MapBackground>(user.value?.map_background ?? 'standard')
 let map: MapLibreMap | undefined
 
 const knownGroupColors: Record<string, string> = {
@@ -103,6 +104,7 @@ onMounted(() => {
   })
   map.addControl(new maplibregl.NavigationControl(), 'top-right')
   map.on('load', () => {
+    if (map) setMapBackground(map, background.value)
     map!.addSource('observations', {
       type: 'geojson',
       data: geojson.value,

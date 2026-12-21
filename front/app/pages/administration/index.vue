@@ -24,8 +24,6 @@ interface Settings {
 }
 
 const api = useApi()
-const inputToken = ref('')
-const adminToken = ref('')
 const settings = ref<Settings>()
 const draft = ref<Settings['sources']>()
 const pending = ref<'connect' | 'save' | 'test'>()
@@ -39,17 +37,6 @@ const changes = computed(() => Object.fromEntries(
 ))
 const dirty = computed(() => Object.keys(changes.value).length > 0)
 
-const authorization = () => ({ Authorization: `Bearer ${adminToken.value}` })
-
-function lock() {
-  adminToken.value = ''
-  inputToken.value = ''
-  settings.value = undefined
-  draft.value = undefined
-  notice.value = ''
-  error.value = ''
-}
-
 async function perform(action: NonNullable<typeof pending.value>, callback: () => Promise<void>) {
   pending.value = action
   error.value = ''
@@ -57,9 +44,7 @@ async function perform(action: NonNullable<typeof pending.value>, callback: () =
   try {
     await callback()
   } catch (failure) {
-    const response = failure as { statusCode?: number, data?: { message?: string } } | undefined
-    if (response?.statusCode === 401) lock()
-    error.value = response?.data?.message || 'Laravel est inaccessible. Réessayez dans un instant.'
+    error.value = apiError(failure)
   } finally {
     pending.value = undefined
   }
@@ -67,18 +52,17 @@ async function perform(action: NonNullable<typeof pending.value>, callback: () =
 
 function connect() {
   return perform('connect', async () => {
-    adminToken.value = inputToken.value.trim()
-    inputToken.value = ''
-    settings.value = await api<Settings>('/admin/vpn', { headers: authorization() })
+    settings.value = await api<Settings>('/admin/vpn')
     draft.value = { ...settings.value.sources }
   })
 }
+
+onMounted(connect)
 
 function save() {
   return perform('save', async () => {
     settings.value = await api<Settings>('/admin/vpn', {
       method: 'PATCH',
-      headers: authorization(),
       body: { sources: changes.value },
     })
     draft.value = { ...settings.value.sources }
@@ -90,7 +74,6 @@ function testConnection() {
   return perform('test', async () => {
     const result = await api<{ probe: Probe }>('/admin/vpn/test', {
       method: 'POST',
-      headers: authorization(),
     })
     if (settings.value) settings.value.probe = result.probe
   })
@@ -99,27 +82,15 @@ function testConnection() {
 
 <template>
   <div class="admin-vpn">
-    <div class="page-heading">
-      <h1>Administration</h1>
-      <button v-if="settings" type="button" class="secondary" :disabled="!!pending" @click="lock">
-        Verrouiller
-      </button>
-    </div>
+    <h1>Administration</h1>
+    <AdminUsers />
 
     <section class="card vpn-section" aria-labelledby="vpn-heading">
       <h2 id="vpn-heading">Réseau et VPN</h2>
+      <p v-if="pending === 'connect'">Chargement…</p>
+      <button v-else-if="!settings" class="secondary" type="button" @click="connect">Réessayer</button>
 
-      <form v-if="!settings" class="admin-access" @submit.prevent="connect">
-        <label>
-          Jeton administrateur
-          <input v-model="inputToken" type="password" autocomplete="off" required :disabled="!!pending">
-        </label>
-        <div class="actions">
-          <button :disabled="!!pending">{{ pending === 'connect' ? 'Vérification…' : 'Ouvrir les paramètres' }}</button>
-        </div>
-      </form>
-
-      <template v-else>
+      <template v-if="settings">
         <div class="vpn-connection">
           <h3>Connexion VPN</h3>
           <dl class="vpn-details">
@@ -182,10 +153,8 @@ function testConnection() {
 
 <style scoped>
 .admin-vpn { max-width: 860px; }
-.admin-vpn > .page-heading { margin-bottom: 1rem; }
-.admin-vpn h1 { margin-bottom: 0; }
+.vpn-section { margin-top: 1rem; }
 .vpn-section h2, .vpn-connection h3 { margin-top: 0; }
-.admin-access { max-width: 25rem; }
 .vpn-connection { margin: 1.5rem 0; }
 .vpn-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .75rem; }
 .vpn-details dt { color: #607067; font-size: .85rem; }

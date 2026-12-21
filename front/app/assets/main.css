@@ -116,3 +116,17 @@ th, td { padding: .7rem; text-align: left; border-bottom: 1px solid #e2e6e2; ver
 .retention-notice { padding: .8rem 1rem; border-left: 4px solid #146b51; background: #eaf4ef; }
 @media (max-width: 700px) { .topbar { align-items: flex-start; flex-direction: column; gap: .7rem; padding: 1rem; } main { margin-top: 1rem; } .wide-field { grid-column: auto; } .page-heading { align-items: stretch; flex-direction: column; } }
 @media (max-width: 850px) { .observation-heading { flex-direction: column; } .observation-detail-grid { grid-template-columns: 1fr; } .observation-map-card { grid-row: auto; } .observation-detail-map { min-height: 340px; } }
+
+.auth-card { max-width: 430px; margin: clamp(2rem, 9vh, 7rem) auto; padding: clamp(1.25rem, 5vw, 2rem); }
+.auth-card > p:last-child { margin-bottom: 0; }
+.account-page { max-width: 660px; }
+.account-page > .card { margin-bottom: 1rem; }
+.account-page .card h2 { margin-top: 0; }
+.account-form, .password-field { display: grid; gap: .75rem; }
+.account-form > button, .password-field > button { justify-self: start; }
+.account-form .field-help { margin-top: -.25rem; }
+.password-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; gap: .75rem; padding: 1rem; }
+  .topbar nav { gap: .65rem 1rem; }
+}
