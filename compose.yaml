@@ -7,13 +7,13 @@ services:
         required: false
     environment:
       APP_ENV: local
-      APP_KEY: ${APP_KEY:-base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=}
+      APP_KEY: ${APP_KEY:?Générer APP_KEY dans .env}
       DB_HOST: postgres
     volumes:
       - .:/app
       - vendor:/app/vendor
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -25,7 +25,7 @@ services:
         required: false
     environment:
       APP_ENV: local
-      APP_KEY: ${APP_KEY:-base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=}
+      APP_KEY: ${APP_KEY:?Générer APP_KEY dans .env}
       DB_HOST: postgres
       QUEUE_CONNECTION: database
     command: ["php", "-d", "memory_limit=256M", "artisan", "queue:work", "--sleep=2", "--tries=2", "--timeout=900"]
@@ -44,7 +44,7 @@ services:
         required: false
     environment:
       APP_ENV: local
-      APP_KEY: ${APP_KEY:-base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=}
+      APP_KEY: ${APP_KEY:?Générer APP_KEY dans .env}
       DB_HOST: postgres
     command: ["php", "artisan", "schedule:work"]
     volumes:
@@ -64,7 +64,7 @@ services:
       - ./front:/front
       - front_node_modules:/front/node_modules
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
   postgres:
     image: postgis/postgis:17-3.5

@@ -109,16 +109,7 @@ Gluetun fournit un proxy HTTP CONNECT sur `http://vpn-proxy:8888` aux conteneurs
 
 ## Administration depuis l’application
 
-Au premier déploiement de cette version, appliquer les migrations Laravel avec `php artisan migrate --force` et définir `VPN_ADMIN_TOKEN_HASH` dans les variables du projet applicatif Coolify. Le projet utilise un jeton administrateur dédié à cette page. Générer un jeton aléatoire avec `openssl rand -hex 32` sur un poste de confiance, le conserver dans un gestionnaire de mots de passe et renseigner uniquement son empreinte SHA-256 dans Coolify.
-
-```bash
-read -rsp 'Jeton administrateur aléatoire : ' vpn_admin_token
-printf '\n'
-printf '%s' "$vpn_admin_token" | sha256sum | cut -d ' ' -f 1
-unset vpn_admin_token
-```
-
-Ouvrir **Administration → Réseau et VPN** via HTTPS et saisir le jeton. L’interface le conserve en mémoire jusqu’au verrouillage ou au changement de page. Les routes Laravel refusent l’accès tant que l’empreinte est absente. Configurer le jeton et appliquer les migrations lors du même déploiement que la mise à jour des workers. Les changements effectués ensuite dans l’interface prennent effet sans redémarrage.
+Ouvrir **Administration → Réseau et VPN** via HTTPS avec un compte administrateur actif. Laravel vérifie la session, le rôle et la protection CSRF des changements. Retirer l’ancienne variable `VPN_ADMIN_TOKEN_HASH` de Coolify après la mise à jour. Le bot continue d’utiliser `FAUNE_FRANCE_BOT_TOKEN` sur le réseau Docker. Le proxy VPN reste accessible aux clients autorisés sur `vpn-egress`. Les changements de routage effectués dans l’interface prennent effet sans redémarrage. [Déploiement des comptes](authentification.md#déploiement-sur-coolify)
 
 La page affiche le dernier test enregistré, sans sondage automatique. Le bouton autorise une requête au plus par minute vers une [destination neutre](https://developers.cloudflare.com/privacy-proxy/get-started/), via le proxy uniquement. Le pays est estimé d’après l’adresse de sortie. L’état affiché décrit la dernière sonde et ne valide pas à lui seul une coupure WireGuard.
 

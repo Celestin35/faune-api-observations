@@ -27,14 +27,17 @@ npm --prefix front run dev
 
 ```bash
 cp .env.example .env
-# Renseigner APP_KEY, FAUNE_FRANCE_TOKEN et FAUNE_FRANCE_BOT_TOKEN dans .env
+# Renseigner FAUNE_FRANCE_TOKEN et FAUNE_FRANCE_BOT_TOKEN dans .env
+# Générer APP_KEY avec php artisan key:generate si Composer est installé,
+# ou renseigner APP_KEY au format base64: suivi de la sortie de openssl rand -base64 32.
 docker compose build app
 docker compose up -d postgres
 docker compose run --rm app php artisan migrate --seed
+docker compose run --rm app php artisan biodiversity:create-admin
 docker compose up -d app queue scheduler front
 ```
 
-Ouvrir `http://localhost:3000`. L’API est sur `http://localhost:8000`, PostgreSQL 17/PostGIS 3.5 dans le réseau Compose. Vérifier les services avec :
+Ouvrir `http://localhost:3000/login`. L’API est sur `http://localhost:8000` et PostgreSQL 17/PostGIS 3.5 se trouve sur le réseau Compose. Pour migrer une installation existante ou configurer Coolify, suivre le [guide des comptes](docs/authentification.md).
 
 Le navigateur appelle l’API via le proxy Nuxt de même origine (`/api`) afin
 d’éviter les contraintes CORS. Dans Compose, ce proxy joint Laravel sur
@@ -54,6 +57,7 @@ cp .env.example .env
 composer install
 php artisan key:generate
 php artisan migrate --seed
+php artisan biodiversity:create-admin
 php artisan serve
 php artisan queue:work --sleep=2 --tries=2 --timeout=900
 php artisan schedule:work

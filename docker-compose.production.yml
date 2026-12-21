@@ -1,8 +1,11 @@
 x-laravel-environment: &laravel_environment
   APP_ENV: production
   APP_DEBUG: "false"
-  APP_KEY: ${APP_KEY}
+  APP_KEY: ${APP_KEY:?Renseigner APP_KEY}
   APP_URL: ${APP_URL}
+  ACCOUNT_REQUIRE_APPROVAL: ${ACCOUNT_REQUIRE_APPROVAL:-true}
+  SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+  SESSION_SECURE_COOKIE: "true"
   LOG_CHANNEL: stderr
   DB_CONNECTION: pgsql
   DB_HOST: postgres
@@ -42,9 +45,7 @@ services:
       context: .
       dockerfile: Dockerfile.production
     image: observations-api-app:production
-    environment:
-      <<: *laravel_environment
-      VPN_ADMIN_TOKEN_HASH: ${VPN_ADMIN_TOKEN_HASH:-}
+    environment: *laravel_environment
     depends_on:
       postgres:
         condition: service_healthy
@@ -105,7 +106,7 @@ services:
       dockerfile: Dockerfile.production
     environment:
       NUXT_API_BASE: http://app:8000/api
-      NUXT_PUBLIC_API_BASE: /api
+      NUXT_TRUST_PROXY: ${NUXT_TRUST_PROXY:-true}
     depends_on:
       - app
     restart: unless-stopped
