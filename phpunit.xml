@@ -18,6 +18,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
+        <env name="APP_DEBUG" value="true" force="true"/>
         <env name="APP_KEY" value="base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=" force="true"/>
         <env name="CACHE_STORE" value="array" force="true"/>
         <env name="LOG_CHANNEL" value="null" force="true"/>
