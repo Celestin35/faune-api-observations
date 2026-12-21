@@ -31,7 +31,6 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perHour(25)->by('account:'.$key),
             ];
         });
-        RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(3)->by((string) $request->ip()));
         RateLimiter::for('account-password', fn (Request $request) => Limit::perMinute(5)->by((string) $request->user()->id));
 
         Event::listen(function (RequestHandled $event): void {

@@ -3,7 +3,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const nuxt = useNuxtApp()
   if (!checked.value || !nuxt.isHydrating) await refresh()
 
-  const publicPage = to.path === '/login' || to.path === '/register'
+  const publicPage = to.path === '/login'
   if (!user.value) {
     if (!publicPage) return navigateTo('/login', { replace: true })
     return

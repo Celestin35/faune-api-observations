@@ -3,45 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\AccountSession;
-use App\Models\User;
 use App\Services\Accounts\AccountManager;
-use App\Services\Accounts\AccountRules;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 final class SessionController
 {
     public function show(Request $request): JsonResponse
     {
         return response()->json(['user' => $request->user()?->profile()]);
-    }
-
-    public function register(Request $request, AccountManager $accounts): JsonResponse
-    {
-        AccountRules::normalizeUsername($request);
-        $data = $request->validate([
-            'username' => AccountRules::username(),
-            'password' => [...AccountRules::password(), 'confirmed'],
-        ]);
-        $requiresApproval = (bool) config('accounts.require_approval');
-        $user = new User(['username' => $data['username'], 'password' => Hash::make($data['password'])]);
-        try {
-            $user->forceFill([
-                'role' => User::ROLE_USER,
-                'approved_at' => $requiresApproval ? null : now(),
-            ])->save();
-            $accounts->audit('registered', $user->id);
-        } catch (UniqueConstraintViolationException) {
-            // Existing usernames receive the same public response.
-        }
-
-        return response()->json(['message' => $requiresApproval
-            ? 'La demande a été reçue. Si le compte est créé, un administrateur doit l’approuver avant la connexion.'
-            : 'La demande a été reçue. Vous pouvez essayer de vous connecter.'], 202);
     }
 
     public function login(Request $request, AccountManager $accounts): JsonResponse

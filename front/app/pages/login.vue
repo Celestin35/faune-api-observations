@@ -32,6 +32,5 @@ async function submit() {
       <button :disabled="pending">{{ pending ? 'Connexion…' : 'Se connecter' }}</button>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </form>
-    <p><NuxtLink to="/register">Créer un compte</NuxtLink></p>
   </section>
 </template>

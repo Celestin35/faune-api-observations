@@ -3,7 +3,6 @@ x-laravel-environment: &laravel_environment
   APP_DEBUG: "false"
   APP_KEY: ${APP_KEY:?Renseigner APP_KEY}
   APP_URL: ${APP_URL}
-  ACCOUNT_REQUIRE_APPROVAL: ${ACCOUNT_REQUIRE_APPROVAL:-true}
   SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
   SESSION_SECURE_COOKIE: "true"
   LOG_CHANNEL: stderr

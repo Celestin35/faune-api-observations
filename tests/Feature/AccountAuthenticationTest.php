@@ -27,21 +27,27 @@ final class AccountAuthenticationTest extends TestCase
         $this->withToken('test-bot-token')->getJson('/api/bot/jobs/next')->assertOk();
     }
 
-    public function test_registration_requires_approval_and_never_grants_privileged_fields(): void
+    public function test_only_administrators_can_create_accounts(): void
     {
-        $body = [
-            'username' => ' Naturaliste ', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-            'role' => 'admin', 'approved_at' => now()->toIso8601String(), 'is_active' => false,
-        ];
-        $first = $this->postJson('/api/auth/register', $body)->assertAccepted();
-        $this->postJson('/api/auth/register', $body)->assertAccepted()->assertExactJson($first->json());
-        $registered = User::where('username', 'naturaliste')->sole();
+        $body = ['username' => 'naturaliste', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
 
-        self::assertNull($registered->approved_at);
-        self::assertTrue($registered->is_active);
-        self::assertSame('user', $registered->role);
-        self::assertSame('argon2id', password_get_info($registered->password)['algoName']);
-        self::assertTrue(Hash::check(self::PASSWORD, $registered->password));
+        $this->postJson('/api/auth/register', $body)->assertNotFound();
+        $this->postJson('/api/admin/users', $body)->assertUnauthorized();
+        $this->signInAs($this->account());
+        $this->postJson('/api/admin/users', $body)->assertForbidden();
+        $this->assertDatabaseMissing('users', ['username' => 'naturaliste']);
+
+        $this->signInAs($this->account('administrateur', User::ROLE_ADMIN));
+        $this->postJson('/api/auth/register', $body)->assertNotFound();
+        $this->postJson('/api/admin/users', $body)->assertCreated();
+        $this->assertDatabaseHas('users', ['username' => 'naturaliste', 'role' => User::ROLE_USER]);
+    }
+
+    public function test_existing_pending_account_can_still_be_approved(): void
+    {
+        $registered = $this->account('naturaliste');
+        $registered->forceFill(['approved_at' => null])->save();
+        $body = ['username' => $registered->username, 'password' => 'Un mot de passe de test unique.'];
 
         $pending = $this->requestFromBrowser('POST', '/api/auth/login', $body)->assertUnauthorized();
         $this->requestFromBrowser('POST', '/api/auth/login', ['username' => 'absent', 'password' => self::PASSWORD])
@@ -55,22 +61,18 @@ final class AccountAuthenticationTest extends TestCase
         $this->requestFromBrowser('GET', '/api/admin/users', cookies: $this->cookies($login))->assertForbidden();
     }
 
-    public function test_free_registration_and_login_rate_limits(): void
+    public function test_login_rate_limits(): void
     {
-        config(['accounts.require_approval' => false]);
-        $this->postJson('/api/auth/register', [
-            'username' => 'nouveau', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-        ])->assertAccepted();
-        self::assertNotNull(User::where('username', 'nouveau')->sole()->approved_at);
+        $this->account('nouveau');
 
         for ($i = 0; $i < 5; $i++) {
             $this->requestFromBrowser('POST', '/api/auth/login', ['username' => 'Nouveau', 'password' => 'incorrect'])
                 ->assertUnauthorized();
         }
-        $this->requestFromBrowser('POST', '/api/auth/login', ['username' => 'nouveau', 'password' => self::PASSWORD])
+        $this->requestFromBrowser('POST', '/api/auth/login', ['username' => 'nouveau', 'password' => 'Un mot de passe de test unique.'])
             ->assertTooManyRequests()->assertHeader('Retry-After');
         $this->travel(61)->seconds();
-        $this->requestFromBrowser('POST', '/api/auth/login', ['username' => 'nouveau', 'password' => self::PASSWORD])
+        $this->requestFromBrowser('POST', '/api/auth/login', ['username' => 'nouveau', 'password' => 'Un mot de passe de test unique.'])
             ->assertOk();
     }
 

@@ -29,7 +29,6 @@ Route::pattern('user', '[0-9]{1,18}');
 Route::middleware(['web', AccountSession::class])->group(function (): void {
     Route::get('/auth/session', [SessionController::class, 'show']);
     Route::post('/auth/login', [SessionController::class, 'login'])->middleware('throttle:login');
-    Route::post('/auth/register', [SessionController::class, 'register'])->middleware('throttle:registration');
 
     Route::middleware('auth:web')->group(function (): void {
         Route::post('/auth/logout', [SessionController::class, 'logout']);
