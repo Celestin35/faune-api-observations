@@ -11,10 +11,12 @@ use Illuminate\Support\Facades\DB;
 
 final class CollectionController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return response()->json(DataCollection::query()
-            ->with(['taxon', 'imports' => fn ($query) => $query->latest()])
+        $userId = $request->user()->id;
+
+        return response()->json(DataCollection::query()->ownedBy($userId)
+            ->with(['taxon', 'imports' => fn ($query) => $query->ownedBy($userId)->latest()])
             ->withCount('observations')->latest()->paginate(25));
     }
 
@@ -23,6 +25,7 @@ final class CollectionController
         $request->validate(['name' => ['required', 'string', 'max:255'], 'is_permanent' => ['sometimes', 'boolean']]);
         $definition = $factory->make($request->all());
         $collection = DataCollection::create([
+            'user_id' => $request->user()->id,
             'name' => $request->string('name'), 'taxon_id' => $definition->taxon?->id,
             'date_from' => $definition->dateFrom, 'date_to' => $definition->dateTo,
             'zone_type' => $definition->zoneType(), 'zone_data' => $definition->zone,
@@ -38,24 +41,22 @@ final class CollectionController
     public function show(DataCollection $collection): JsonResponse
     {
         return response()->json(['data' => $collection
-            ->load(['taxon', 'coverages', 'imports' => fn ($query) => $query->latest()])
+            ->load([
+                'taxon', 'coverages' => fn ($query) => $query->ownedBy($collection->user_id),
+                'imports' => fn ($query) => $query->ownedBy($collection->user_id)->latest(),
+            ])
             ->loadCount('observations')]);
     }
 
     public function destroy(DataCollection $collection): JsonResponse
     {
-        abort_if($collection->imports()->whereIn('status', ['pending', 'running'])->exists(), 409,
-            'Cette recherche possède encore un import en cours. Attendez sa fin ou annulez-le avant de la supprimer.');
-
         DB::transaction(function () use ($collection): void {
+            $collection = DataCollection::query()->lockForUpdate()->findOrFail($collection->id);
+            abort_if($collection->imports()->whereIn('status', ['pending', 'running'])->exists(), 409,
+                'Cette recherche possède encore un import en cours. Attendez sa fin ou annulez-le avant de la supprimer.');
             $observationIds = $collection->observations()->pluck('observations.id');
             $collection->delete();
-            $observationIds->chunk(500)->each(function ($ids): void {
-                Observation::query()->whereKey($ids)
-                    ->whereDoesntHave('collections')
-                    ->whereDoesntHave('monitoringRules')
-                    ->delete();
-            });
+            Observation::deleteOrphans($observationIds);
         });
 
         return response()->json([], 204);

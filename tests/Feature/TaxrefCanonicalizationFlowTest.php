@@ -14,11 +14,12 @@ use App\Services\Biodiversity\Taxref\TaxrefHierarchyBuilder;
 use App\Services\Biodiversity\Taxref\TaxrefNameBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class TaxrefCanonicalizationFlowTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
 
     public function test_fixture_is_canonicalized_named_hierarchized_and_activated_without_losing_history(): void
     {
@@ -73,7 +74,9 @@ final class TaxrefCanonicalizationFlowTest extends TestCase
             taxonScope: 'subtree',
             taxonomicReferenceVersionId: $version->id,
         );
-        $this->assertSame([$observation->id], app(LocalObservationQuery::class)->results($definition)->pluck('id')->all());
+        $owner = $this->account();
+        $observation->owners()->attach($owner);
+        $this->assertSame([$observation->id], app(LocalObservationQuery::class)->results($definition, $owner->id)->pluck('id')->all());
 
         $this->artisan('taxref:activate', ['--reference-version' => 'test'])->assertSuccessful();
         $this->assertSame('active', $version->fresh()->status);

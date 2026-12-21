@@ -19,11 +19,18 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class ObservationsExplorationEvolutionTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signInAs($this->account());
+    }
 
     #[Test]
     public function france_entire_is_a_native_national_query(): void
@@ -229,6 +236,7 @@ final class ObservationsExplorationEvolutionTest extends TestCase
             'first_imported_at' => now(),
             'last_seen_at' => now(),
         ]);
+        $observation->owners()->attach(auth()->id());
         ObservationSource::create([
             'observation_id' => $observation->id,
             'source' => 'inaturalist',
@@ -246,7 +254,7 @@ final class ObservationsExplorationEvolutionTest extends TestCase
             'observed_at' => '2026-07-21',
             'first_imported_at' => now(),
             'last_seen_at' => now(),
-        ]);
+        ])->owners()->attach(auth()->id());
 
         $list = $this->getJson('/api/observations?per_page=1')->assertOk()
             ->assertJsonCount(1, 'data')

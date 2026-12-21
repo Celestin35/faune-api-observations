@@ -17,6 +17,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 
 final class ImportObservationsJob implements ShouldQueue
 {
@@ -31,21 +32,28 @@ final class ImportObservationsJob implements ShouldQueue
     public function handle(SearchQueryFactory $queryFactory, OccurrencePersister $persister,
         GbifConnector $gbif, INaturalistConnector $inaturalist): void
     {
-        $import = ImportJob::findOrFail($this->importJobId);
-        if ($import->status === 'cancelled') {
+        $import = DB::transaction(function (): ?ImportJob {
+            $import = ImportJob::query()->lockForUpdate()->find($this->importJobId);
+            if ($import === null || ! in_array($import->status, ['pending', 'running'], true)) {
+                return null;
+            }
+            $import->update([
+                'status' => 'running',
+                'progress_stage' => 'saving',
+                'progress_current' => $import->processed_count,
+                'progress_total' => $import->estimated_count,
+                'progress_message' => 'Récupération et enregistrement des observations.',
+                'started_at' => $import->started_at ?? now(),
+                'error_message' => null,
+            ]);
+
+            return $import;
+        });
+        if ($import === null) {
             return;
         }
-        app(VpnSettings::class)->override($import->source);
-        $import->update([
-            'status' => 'running',
-            'progress_stage' => 'saving',
-            'progress_current' => $import->processed_count,
-            'progress_total' => $import->estimated_count,
-            'progress_message' => 'Récupération et enregistrement des observations.',
-            'started_at' => $import->started_at ?? now(),
-            'error_message' => null,
-        ]);
 
+        app(VpnSettings::class)->override($import->source);
         try {
             $definition = new SearchDefinition($import->taxon, $import->date_from->toDateString(),
                 $import->date_to->toDateString(), $import->zone_data, [$import->source],
@@ -81,19 +89,23 @@ final class ImportObservationsJob implements ShouldQueue
             }
             $partial = $completedQueries < count($queries) || ($processed >= $import->limit && $estimated > $processed);
             $status = ($partial || $failed > 0) ? 'partial' : 'completed';
-            $import->update(['status' => $status, 'estimated_count' => $estimated, 'processed_count' => $processed,
-                'created_count' => $created, 'updated_count' => $updated, 'unchanged_count' => $unchanged,
-                'failed_count' => $failed, 'progress_stage' => 'finished', 'progress_current' => $processed,
-                'progress_total' => $estimated, 'progress_message' => $status === 'partial'
-                    ? 'Import terminé partiellement.' : 'Import terminé.', 'finished_at' => now()]);
-            CollectionCoverage::create([
-                'data_collection_id' => $import->data_collection_id, 'taxon_id' => $import->taxon_id,
-                'source' => $import->source, 'zone_hash' => $import->zone_hash,
-                'covered_from' => $import->date_from, 'covered_to' => $import->date_to,
-                'observation_count' => $processed, 'status' => $status, 'last_synced_at' => now(),
-                'taxonomic_reference_version_id' => $import->taxonomic_reference_version_id,
-                'taxon_scope' => $import->taxon_scope, 'taxon_label_snapshot' => $import->taxon_label_snapshot,
-            ]);
+            DB::transaction(function () use ($import, $status, $estimated, $processed, $created, $updated, $unchanged, $failed): void {
+                $import->refresh();
+                $import->update(['status' => $status, 'estimated_count' => $estimated, 'processed_count' => $processed,
+                    'created_count' => $created, 'updated_count' => $updated, 'unchanged_count' => $unchanged,
+                    'failed_count' => $failed, 'progress_stage' => 'finished', 'progress_current' => $processed,
+                    'progress_total' => $estimated, 'progress_message' => $status === 'partial'
+                        ? 'Import terminé partiellement.' : 'Import terminé.', 'finished_at' => now()]);
+                CollectionCoverage::create([
+                    'user_id' => $import->user_id,
+                    'data_collection_id' => $import->data_collection_id, 'taxon_id' => $import->taxon_id,
+                    'source' => $import->source, 'zone_hash' => $import->zone_hash,
+                    'covered_from' => $import->date_from, 'covered_to' => $import->date_to,
+                    'observation_count' => $processed, 'status' => $status, 'last_synced_at' => now(),
+                    'taxonomic_reference_version_id' => $import->taxonomic_reference_version_id,
+                    'taxon_scope' => $import->taxon_scope, 'taxon_label_snapshot' => $import->taxon_label_snapshot,
+                ]);
+            });
             $this->completeMonitoring($import, null);
         } catch (\Throwable $exception) {
             $import->update(['status' => 'failed', 'progress_stage' => 'finished',
@@ -119,7 +131,7 @@ final class ImportObservationsJob implements ShouldQueue
             $estimated = $result->total;
             foreach ($result->occurrences as $item) {
                 try {
-                    $outcome = $persister->persist($item, $import->data_collection_id, $import->monitoring_rule_id);
+                    $outcome = $persister->persist($item, $import->data_collection_id, $import->monitoring_rule_id, $import->user_id);
                     ${$outcome->status}++;
                 } catch (\Throwable $exception) {
                     report($exception);
@@ -157,7 +169,7 @@ final class ImportObservationsJob implements ShouldQueue
             }
             foreach ($result->occurrences as $item) {
                 try {
-                    $outcome = $persister->persist($item, $import->data_collection_id, $import->monitoring_rule_id);
+                    $outcome = $persister->persist($item, $import->data_collection_id, $import->monitoring_rule_id, $import->user_id);
                     ${$outcome->status}++;
                 } catch (\Throwable $exception) {
                     report($exception);

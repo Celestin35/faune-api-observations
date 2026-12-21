@@ -9,9 +9,9 @@ use Illuminate\Support\Collection;
 
 final class LocalObservationQuery
 {
-    public function query(SearchDefinition $definition): Builder
+    public function query(SearchDefinition $definition, int $userId): Builder
     {
-        $query = Observation::query()->with(['taxon', 'sources'])
+        $query = Observation::query()->visibleTo($userId)
             ->whereBetween('observed_at', [$definition->dateFrom.' 00:00:00', $definition->dateTo.' 23:59:59']);
         if ($definition->taxon) {
             if ($definition->taxonScope === 'subtree' && $definition->taxonomicReferenceVersionId !== null) {
@@ -48,9 +48,9 @@ final class LocalObservationQuery
         return $query;
     }
 
-    public function results(SearchDefinition $definition): Collection
+    public function results(SearchDefinition $definition, int $userId): Collection
     {
-        $results = $this->query($definition)->get();
+        $results = $this->query($definition, $userId)->get();
         if ($definition->zoneType() !== 'radius') {
             return $results;
         }

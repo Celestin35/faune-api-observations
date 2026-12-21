@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 final class CollectionCoverage extends Model
 {
+    use OwnedByUser;
+
+    protected $hidden = ['user_id'];
+
     protected $guarded = [];
 
     protected function casts(): array

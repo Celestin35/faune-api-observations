@@ -13,11 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 final class MonitoringRuleController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $cutoff = now()->subMonths((int) config('biodiversity.monitoring_history_months', 2));
 
-        return response()->json(MonitoringRule::with(['taxon', 'taxa'])
+        return response()->json(MonitoringRule::query()->ownedBy($request->user()->id)->with(['taxon', 'taxa'])
             ->withCount(['observations' => fn ($query) => $query
                 ->where('monitoring_rule_observations.detected_at', '>=', $cutoff)])
             ->latest()->paginate(25));
@@ -62,6 +62,7 @@ final class MonitoringRuleController
 
         $rule = DB::transaction(function () use ($criteria, $first, $request): MonitoringRule {
             $rule = MonitoringRule::create([
+                'user_id' => $request->user()->id,
                 'name' => $request->string('name'), 'taxon_id' => $first->taxon->id,
                 'zone_type' => $first->zone['type'], 'zone_data' => $first->zone,
                 'zone_hash' => $first->resolve()->zoneHash(),
@@ -110,18 +111,13 @@ final class MonitoringRuleController
 
     public function destroy(MonitoringRule $monitoring): JsonResponse
     {
-        abort_if($monitoring->hasSynchronizationInProgress(), 409,
-            'Cette surveillance possède encore une synchronisation en cours. Attendez sa fin avant de la supprimer.');
-
         DB::transaction(function () use ($monitoring): void {
+            $monitoring = MonitoringRule::query()->lockForUpdate()->findOrFail($monitoring->id);
+            abort_if($monitoring->hasSynchronizationInProgress(), 409,
+                'Cette surveillance possède encore une synchronisation en cours. Attendez sa fin avant de la supprimer.');
             $observationIds = $monitoring->observations()->pluck('observations.id');
             $monitoring->delete();
-            $observationIds->chunk(500)->each(function ($ids): void {
-                Observation::query()->whereKey($ids)
-                    ->whereDoesntHave('collections')
-                    ->whereDoesntHave('monitoringRules')
-                    ->delete();
-            });
+            Observation::deleteOrphans($observationIds);
         });
 
         return response()->json([], 204);

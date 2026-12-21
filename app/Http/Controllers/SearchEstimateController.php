@@ -11,6 +11,6 @@ final class SearchEstimateController
 {
     public function __invoke(Request $request, SearchDefinitionFactory $factory, SearchEstimateService $service): JsonResponse
     {
-        return response()->json($service->estimate($factory->make($request->all())));
+        return response()->json($service->estimate($factory->make($request->all()), $request->user()->id));
     }
 }

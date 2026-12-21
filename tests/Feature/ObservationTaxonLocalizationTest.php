@@ -13,18 +13,25 @@ use App\Services\Biodiversity\OccurrencePersister;
 use Database\Seeders\TaxonRankSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class ObservationTaxonLocalizationTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signInAs($this->account());
+    }
 
     #[Test]
     public function a_gbif_name_with_authorship_is_linked_to_its_french_taxref_taxon(): void
     {
         [, $species] = $this->taxrefSpiderTaxa();
 
-        $outcome = app(OccurrencePersister::class)->persist($this->gbifOccurrence());
+        $outcome = app(OccurrencePersister::class)->persist($this->gbifOccurrence(), userId: auth()->id());
 
         self::assertSame($species->id, $outcome->observation->taxon_id);
         self::assertSame('Épeire diadème', $outcome->observation->taxon->frenchName());
@@ -89,6 +96,7 @@ final class ObservationTaxonLocalizationTest extends TestCase
         ]);
         $observation = $this->observation($local);
         $collection = DataCollection::create([
+            'user_id' => auth()->id(),
             'name' => 'Araignées',
             'zone_type' => 'france',
             'zone_data' => ['type' => 'france'],
@@ -152,7 +160,7 @@ final class ObservationTaxonLocalizationTest extends TestCase
 
     private function observation(Taxon $taxon): Observation
     {
-        return Observation::create([
+        return tap(Observation::create([
             'taxon_id' => $taxon->id,
             'observed_at' => now(),
             'latitude' => 48.1,
@@ -160,7 +168,7 @@ final class ObservationTaxonLocalizationTest extends TestCase
             'location_status' => 'approximate',
             'first_imported_at' => now(),
             'last_seen_at' => now(),
-        ]);
+        ]), fn (Observation $observation) => $observation->owners()->attach(auth()->id()));
     }
 
     private function gbifOccurrence(): NormalizedOccurrence

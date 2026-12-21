@@ -17,9 +17,9 @@ final class SearchEstimateService
     ) {}
 
     /** @return array<string, mixed> */
-    public function estimate(SearchDefinition $definition): array
+    public function estimate(SearchDefinition $definition, int $userId): array
     {
-        $local = $this->local->results($definition);
+        $local = $this->local->results($definition, $userId);
         $external = [];
         foreach ($definition->sources as $source) {
             if ($source === 'faune-france') {
@@ -55,7 +55,7 @@ final class SearchEstimateService
         $inatTotal = is_int($external['inaturalist'] ?? null) ? $external['inaturalist'] : null;
         $missing = [];
         foreach ($definition->sources as $source) {
-            $ranges = CollectionCoverage::query()->where('taxon_id', $definition->taxon?->id)
+            $ranges = CollectionCoverage::query()->ownedBy($userId)->where('taxon_id', $definition->taxon?->id)
                 ->where('taxon_scope', $definition->taxonScope)
                 ->where('taxonomic_reference_version_id', $definition->taxonomicReferenceVersionId)
                 ->where('zone_hash', $definition->zoneHash())->where('source', $source)->where('status', 'completed')

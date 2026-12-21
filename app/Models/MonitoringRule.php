@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class MonitoringRule extends Model
 {
+    use OwnedByUser;
+
+    protected $hidden = ['user_id'];
+
     protected $guarded = [];
 
     protected function casts(): array

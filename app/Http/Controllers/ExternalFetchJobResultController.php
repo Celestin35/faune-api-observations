@@ -64,7 +64,7 @@ final class ExternalFetchJobResultController
                 ? ImportJob::query()->lockForUpdate()->find($lockedJob->import_job_id)
                 : null;
             foreach ($normalized as $occurrence) {
-                $outcome = $persister->persist($occurrence, $import?->data_collection_id, $lockedJob->monitoring_rule_id);
+                $outcome = $persister->persist($occurrence, $import?->data_collection_id, $lockedJob->monitoring_rule_id, $lockedJob->user_id);
                 $counts[$outcome->status]++;
             }
             ExternalFetchJobBatch::create([

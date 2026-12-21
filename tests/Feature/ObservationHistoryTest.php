@@ -11,11 +11,18 @@ use Database\Seeders\TaxonRankSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class ObservationHistoryTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signInAs($this->account());
+    }
 
     #[Test]
     public function a_saved_search_exposes_only_its_observations_in_list_and_map_views(): void
@@ -115,6 +122,7 @@ final class ObservationHistoryTest extends TestCase
     private function collection(string $name): DataCollection
     {
         return DataCollection::create([
+            'user_id' => auth()->id(),
             'name' => $name,
             'zone_type' => 'france',
             'zone_data' => ['type' => 'france'],
@@ -127,6 +135,7 @@ final class ObservationHistoryTest extends TestCase
     private function monitoring(string $name): MonitoringRule
     {
         return MonitoringRule::create([
+            'user_id' => auth()->id(),
             'name' => $name,
             'zone_type' => 'france',
             'zone_data' => ['type' => 'france'],

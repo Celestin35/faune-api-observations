@@ -15,6 +15,7 @@ final class SyncDueMonitoringCommand extends Command
     public function handle(MonitoringSynchronizer $synchronizer): int
     {
         $rules = MonitoringRule::query()->where('is_active', true)
+            ->whereHas('owner', fn ($query) => $query->where('is_active', true)->whereNotNull('approved_at')->where('must_change_password', false))
             ->where(fn ($q) => $q->whereNull('next_sync_at')->orWhere('next_sync_at', '<=', now()))
             ->whereDoesntHave('imports', fn ($query) => $query->whereIn('status', ['pending', 'running']))
             ->whereDoesntHave('externalFetchJobs', fn ($query) => $query->whereIn('status', ['pending', 'claimed', 'running']))

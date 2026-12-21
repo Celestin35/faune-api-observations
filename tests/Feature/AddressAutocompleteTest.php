@@ -6,11 +6,18 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class AddressAutocompleteTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signInAs($this->account());
+    }
 
     #[Test]
     public function it_returns_filtered_address_suggestions_from_the_official_geoplatform(): void

@@ -54,8 +54,8 @@ final class ObservationDetailResource extends JsonResource
             'sex' => $this->sex,
             'behavior' => $this->behavior,
             'remarks' => $this->remarks,
-            'firstImportedAt' => $this->first_imported_at?->toIso8601String(),
-            'lastSeenAt' => $this->last_seen_at?->toIso8601String(),
+            'firstImportedAt' => null,
+            'lastSeenAt' => null,
             'sources' => ObservationSourceResource::collection($this->whenLoaded('sources')),
         ];
     }

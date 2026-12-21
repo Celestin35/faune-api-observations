@@ -8,11 +8,18 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class ObservationGeographyEnrichmentTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signInAs($this->account());
+    }
 
     #[Test]
     public function exact_coordinates_are_enriched_with_official_elevation_and_administrative_data(): void
@@ -61,6 +68,7 @@ final class ObservationGeographyEnrichmentTest extends TestCase
             ->assertJsonPath('data.location.region', 'Nouvelle-Aquitaine');
 
         $collection = DataCollection::create([
+            'user_id' => auth()->id(),
             'name' => 'Tichodromes',
             'zone_type' => 'france',
             'zone_data' => ['type' => 'france'],
@@ -133,7 +141,7 @@ final class ObservationGeographyEnrichmentTest extends TestCase
 
     private function observation(string $locationStatus): Observation
     {
-        return Observation::create([
+        return tap(Observation::create([
             'observed_at' => now(),
             'latitude' => 42.8352058,
             'longitude' => -0.4923731,
@@ -141,6 +149,6 @@ final class ObservationGeographyEnrichmentTest extends TestCase
             'location_status' => $locationStatus,
             'first_imported_at' => now(),
             'last_seen_at' => now(),
-        ]);
+        ]), fn (Observation $observation) => $observation->owners()->attach(auth()->id()));
     }
 }

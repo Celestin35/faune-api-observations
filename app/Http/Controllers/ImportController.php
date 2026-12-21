@@ -9,12 +9,13 @@ use App\Services\Biodiversity\SearchDefinitionFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final class ImportController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return response()->json(ImportJob::query()->with([
+        return response()->json(ImportJob::query()->ownedBy($request->user()->id)->with([
             'taxon:id,scientific_name,vernacular_name,preferred_french_name',
             'externalFetchJob:id,import_job_id,status',
         ])->latest()->paginate(25));
@@ -22,9 +23,9 @@ final class ImportController
 
     public function store(Request $request, SearchDefinitionFactory $factory, ImportCoordinator $coordinator): JsonResponse
     {
-        $request->validate(['confirmed' => ['accepted'], 'data_collection_id' => ['nullable', 'exists:data_collections,id'],
+        $request->validate(['confirmed' => ['accepted'], 'data_collection_id' => ['nullable', 'integer', Rule::exists('data_collections', 'id')->where('user_id', $request->user()->id)],
             'estimates' => ['sometimes', 'array']]);
-        $jobs = $coordinator->create($factory->make($request->all()), $request->integer('data_collection_id') ?: null,
+        $jobs = $coordinator->create($factory->make($request->all()), $request->user()->id, $request->integer('data_collection_id') ?: null,
             null, (array) $request->input('estimates', []));
 
         return response()->json(['data' => $jobs, 'message' => 'Import confirmé et placé dans la queue.'], 202);

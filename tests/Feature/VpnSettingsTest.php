@@ -2,15 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Services\Biodiversity\OutboundProxy;
 use App\Services\Biodiversity\VpnSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class VpnSettingsTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
 
     private const URL = '/api/admin/vpn';
 
@@ -20,22 +22,23 @@ final class VpnSettingsTest extends TestCase
     {
         parent::setUp();
         config([
-            'biodiversity.vpn.admin_token_hash' => hash('sha256', 'vpn-test-admin'),
             'biodiversity.vpn.proxy_url' => 'http://vpn-proxy:8888',
             'biodiversity.vpn.enabled' => array_fill_keys(VpnSettings::SOURCES, false),
         ]);
         Http::preventStrayRequests();
     }
 
-    public function test_only_the_admin_token_grants_access_to_settings_and_probe(): void
+    public function test_only_authenticated_administrators_can_manage_vpn(): void
     {
         Http::fake();
 
         $this->getJson(self::URL)->assertUnauthorized();
         $this->withToken('test-bot-token')->patchJson(self::URL, ['sources' => ['gbif' => true]])->assertUnauthorized();
         $this->postJson(self::URL.'/test')->assertUnauthorized();
-        config(['biodiversity.vpn.admin_token_hash' => null]);
-        $this->getJson(self::URL)->assertStatus(503);
+        $this->signInAs($this->account());
+        $this->getJson(self::URL)->assertForbidden();
+        $this->patchJson(self::URL, ['sources' => ['gbif' => true]])->assertForbidden();
+        $this->postJson(self::URL.'/test')->assertForbidden();
 
         Http::assertNothingSent();
         $this->assertDatabaseCount('vpn_settings', 1);
@@ -44,7 +47,8 @@ final class VpnSettingsTest extends TestCase
     public function test_sources_are_disabled_by_default_and_overrides_are_independent(): void
     {
         config(['biodiversity.vpn.enabled.ign' => true]);
-        $this->withToken('vpn-test-admin')->getJson(self::URL)
+        $this->signInAs($this->account('administrateur', User::ROLE_ADMIN));
+        $this->getJson(self::URL)
             ->assertOk()->assertJsonPath('probe', null)
             ->assertJsonPath('sources.gbif', false)->assertJsonPath('sources.ign', true);
 
@@ -82,7 +86,8 @@ final class VpnSettingsTest extends TestCase
             return $next($request, $options);
         });
 
-        $this->withToken('vpn-test-admin')->getJson(self::URL)->assertOk();
+        $this->signInAs($this->account('administrateur', User::ROLE_ADMIN));
+        $this->getJson(self::URL)->assertOk();
         Http::assertNothingSent();
 
         $this->postJson(self::URL.'/test')->assertOk()

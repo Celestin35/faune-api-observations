@@ -4,7 +4,9 @@ namespace App\Services\Biodiversity;
 
 use App\Models\MonitoringRule;
 use App\Models\Taxon;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class MonitoringSynchronizer
 {
@@ -12,10 +14,22 @@ final class MonitoringSynchronizer
 
     public function sync(MonitoringRule $rule): array
     {
-        if ($rule->hasSynchronizationInProgress()) {
-            return [];
-        }
+        return DB::transaction(function () use ($rule): array {
+            $owner = User::query()->lockForUpdate()->find($rule->user_id);
+            if (! $owner?->canSignIn() || $owner->must_change_password) {
+                return [];
+            }
+            $rule = MonitoringRule::query()->ownedBy($owner->id)->lockForUpdate()->find($rule->id);
+            if ($rule === null || $rule->hasSynchronizationInProgress()) {
+                return [];
+            }
 
+            return $this->queueRule($rule);
+        });
+    }
+
+    private function queueRule(MonitoringRule $rule): array
+    {
         [$from, $to] = $this->incrementalPeriod($rule);
         $jobs = [];
         foreach ($this->taxonSelections($rule) as $selection) {
@@ -28,7 +42,7 @@ final class MonitoringSynchronizer
                 taxonScope: $selection['scope'],
                 taxonomicReferenceVersionId: $selection['referenceVersionId'],
             );
-            array_push($jobs, ...$this->imports->create($definition, null, $rule->id));
+            array_push($jobs, ...$this->imports->create($definition, $rule->user_id, null, $rule->id));
         }
         $rule->update(['next_sync_at' => now()->addMinutes($rule->frequency_minutes), 'last_error' => null]);
 

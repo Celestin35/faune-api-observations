@@ -25,15 +25,17 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Fixtures\InteractsWithAccounts;
 use Tests\TestCase;
 
 final class V0ApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithAccounts, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->signInAs($this->account());
         config()->set('biodiversity.min_interval_ms', 0);
         config()->set('biodiversity.retry_delay_multiplier', 0);
     }
@@ -363,12 +365,12 @@ final class V0ApiTest extends TestCase
     private function persist(string $source, string $id, ?string $url = null, string $date = '2026-07-01T12:00:00Z'): PersistOutcome
     {
         return app(OccurrencePersister::class)->persist(new NormalizedOccurrence($source, $id, null, 'Tichodroma muraria', null, null,
-            ['kingdom' => 'Animalia', 'species' => 'Tichodroma muraria'], $date, null, null, null, 48.1173, -1.6778, 20, 1, 'research', 'Test', 'CC-BY', $url, [], ['id' => $id]));
+            ['kingdom' => 'Animalia', 'species' => 'Tichodroma muraria'], $date, null, null, null, 48.1173, -1.6778, 20, 1, 'research', 'Test', 'CC-BY', $url, [], ['id' => $id]), userId: auth()->id());
     }
 
     private function importRecord(Taxon $taxon, string $source, int $limit): ImportJob
     {
-        return ImportJob::create(['source' => $source, 'taxon_id' => $taxon->id, 'date_from' => '2026-01-01', 'date_to' => '2026-12-31',
+        return ImportJob::create(['user_id' => auth()->id(), 'source' => $source, 'taxon_id' => $taxon->id, 'date_from' => '2026-01-01', 'date_to' => '2026-12-31',
             'zone_type' => 'radius', 'zone_data' => ['type' => 'radius', 'latitude' => 48.1, 'longitude' => -1.6, 'radius_km' => 30],
             'zone_hash' => 'test', 'status' => 'pending', 'limit' => $limit]);
     }

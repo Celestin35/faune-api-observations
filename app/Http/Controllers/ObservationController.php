@@ -18,7 +18,7 @@ final class ObservationController
             'date_from' => ['nullable', 'date'], 'date_to' => ['nullable', 'date'], 'validation_status' => ['nullable', 'string'],
             'limit' => ['nullable', 'integer', 'between:1,1000'], 'per_page' => ['nullable', 'integer', 'between:1,500'],
             'page' => ['nullable', 'integer', 'min:1']]);
-        $query = Observation::query()->with(['taxon', 'sources.media']);
+        $query = Observation::query()->visibleTo($request->user()->id)->with(['taxon', 'sources.media']);
         $query->when($request->integer('taxon_id'), function (Builder $q, int $id) use ($request): void {
             $taxon = Taxon::query()->find($id);
             if ($request->string('taxon_scope')->toString() === 'subtree' && $taxon?->taxref_version_id !== null) {
@@ -38,13 +38,13 @@ final class ObservationController
         return ObservationListResource::collection($query->latest('observed_at')->paginate($perPage))->response();
     }
 
-    public function show(Observation $observation): JsonResponse
+    public function show(Request $request, int $observation): JsonResponse
     {
-        $observation->load([
+        $observation = Observation::query()->visibleTo($request->user()->id)->with([
             'taxon.rankDefinition',
             'taxon.ancestorPaths.ancestor',
             'sources.media',
-        ]);
+        ])->findOrFail($observation);
 
         return (new ObservationDetailResource($observation))->response();
     }

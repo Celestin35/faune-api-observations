@@ -3,18 +3,40 @@
 namespace App\Services\Biodiversity;
 
 use App\Jobs\ImportObservationsJob;
+use App\Models\DataCollection;
 use App\Models\ExternalFetchJob;
 use App\Models\GeographicArea;
 use App\Models\ImportJob;
+use App\Models\MonitoringRule;
 use App\Models\TaxonSourceMapping;
+use App\Models\User;
 use App\Services\Biodiversity\FauneFrance\FauneFranceTaxonomicGroups;
+use Illuminate\Queue\DatabaseQueue;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 
 final class ImportCoordinator
 {
     public function __construct(private readonly FauneFranceTaxonomicGroups $fauneFranceGroups) {}
 
     /** @return list<ImportJob> */
-    public function create(SearchDefinition $definition, ?int $collectionId = null, ?int $monitoringRuleId = null, array $estimates = []): array
+    public function create(SearchDefinition $definition, int $userId, ?int $collectionId = null, ?int $monitoringRuleId = null, array $estimates = []): array
+    {
+        return DB::transaction(function () use ($definition, $userId, $collectionId, $monitoringRuleId, $estimates): array {
+            $owner = User::query()->lockForUpdate()->find($userId);
+            abort_unless($owner?->canSignIn() && ! $owner->must_change_password, 403);
+            if ($collectionId !== null) {
+                DataCollection::query()->ownedBy($userId)->lockForUpdate()->findOrFail($collectionId);
+            }
+            if ($monitoringRuleId !== null) {
+                MonitoringRule::query()->ownedBy($userId)->lockForUpdate()->findOrFail($monitoringRuleId);
+            }
+
+            return $this->createJobs($definition, $userId, $collectionId, $monitoringRuleId, $estimates);
+        });
+    }
+
+    private function createJobs(SearchDefinition $definition, int $userId, ?int $collectionId, ?int $monitoringRuleId, array $estimates): array
     {
         $execution = new ObservationQueryExecution(
             purpose: $monitoringRuleId === null ? 'one_off_import' : 'monitoring',
@@ -30,6 +52,7 @@ final class ImportCoordinator
                 foreach ($this->fauneFranceFilters($definition) as $filter) {
                     $job = $this->createImport(
                         $source,
+                        $userId,
                         $definition,
                         $execution,
                         $collectionId,
@@ -48,13 +71,19 @@ final class ImportCoordinator
             $estimate = is_numeric($estimates[$source] ?? null) ? (int) $estimates[$source] : null;
             $job = $this->createImport(
                 $source,
+                $userId,
                 $definition,
                 $execution,
                 $collectionId,
                 $monitoringRuleId,
                 $estimate,
             );
-            ImportObservationsJob::dispatch($job->id);
+            $queue = Queue::connection();
+            $jobToDispatch = new ImportObservationsJob($job->id);
+            // The production database queue can commit the job with its import.
+            dispatch($queue instanceof DatabaseQueue && $queue->getDatabase() === DB::connection()
+                ? $jobToDispatch->beforeCommit()
+                : $jobToDispatch->afterCommit());
             $jobs[] = $job;
         }
 
@@ -63,6 +92,7 @@ final class ImportCoordinator
 
     private function createImport(
         string $source,
+        int $userId,
         SearchDefinition $definition,
         ObservationQueryExecution $execution,
         ?int $collectionId,
@@ -72,7 +102,7 @@ final class ImportCoordinator
         ?string $taxonLabelSnapshot = null,
     ): ImportJob {
         return ImportJob::create([
-            'source' => $source, 'taxon_id' => $definition->taxon?->id,
+            'user_id' => $userId, 'source' => $source, 'taxon_id' => $definition->taxon?->id,
             'data_collection_id' => $collectionId, 'monitoring_rule_id' => $monitoringRuleId,
             'date_from' => $definition->dateFrom, 'date_to' => $definition->dateTo,
             'zone_type' => $definition->zoneType(), 'zone_data' => $definition->zone,
@@ -150,6 +180,7 @@ final class ImportCoordinator
         };
 
         return ExternalFetchJob::create([
+            'user_id' => $import->user_id,
             'import_job_id' => $import->id,
             'monitoring_rule_id' => $execution->monitoringRuleId,
             'taxon_id' => $definition->taxon?->id,

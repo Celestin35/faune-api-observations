@@ -28,12 +28,7 @@ final class PruneMonitoringHistoryCommand extends Command
         $observationIds = (clone $expired)->distinct()->pluck('observation_id');
         DB::transaction(function () use ($expired, $observationIds): void {
             $expired->delete();
-            $observationIds->chunk(500)->each(function ($ids): void {
-                Observation::query()->whereKey($ids)
-                    ->whereDoesntHave('collections')
-                    ->whereDoesntHave('monitoringRules')
-                    ->delete();
-            });
+            Observation::deleteOrphans($observationIds);
         });
 
         $this->info("{$linkCount} détection(s) de surveillance supprimées.");

@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 final class ImportJob extends Model
 {
+    use OwnedByUser;
+
+    protected $hidden = ['user_id'];
+
     protected $table = 'import_jobs';
 
     protected $guarded = [];

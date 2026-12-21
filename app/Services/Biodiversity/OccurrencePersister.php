@@ -29,9 +29,9 @@ final class OccurrencePersister
         private CanonicalTaxonMatcher $canonicalTaxonMatcher,
     ) {}
 
-    public function persist(NormalizedOccurrence $item, ?int $collectionId = null, ?int $monitoringRuleId = null): PersistOutcome
+    public function persist(NormalizedOccurrence $item, ?int $collectionId = null, ?int $monitoringRuleId = null, ?int $userId = null): PersistOutcome
     {
-        return DB::transaction(function () use ($item, $collectionId, $monitoringRuleId): PersistOutcome {
+        return DB::transaction(function () use ($item, $collectionId, $monitoringRuleId, $userId): PersistOutcome {
             $existingSource = ObservationSource::query()->where('source', $item->source)
                 ->where('source_occurrence_id', $item->sourceOccurrenceId)->first();
             $identifiers = $this->hints->for($item);
@@ -45,7 +45,7 @@ final class OccurrencePersister
                 $this->syncMedia($existingSource, $item->media);
                 $this->updateCanonical($observation, $item, allowEqualLocation: $onlySource);
                 $observation->update(['last_seen_at' => now()]);
-                $this->attach($observation, $collectionId, $monitoringRuleId);
+                $this->attach($observation, $collectionId, $monitoringRuleId, $userId);
                 $after = hash('sha256', json_encode($item->rawData, JSON_THROW_ON_ERROR));
 
                 return new PersistOutcome($observation->fresh(['taxon', 'sources.media']), $before === $after ? 'unchanged' : 'updated');
@@ -69,7 +69,7 @@ final class OccurrencePersister
             $source = ObservationSource::create(['observation_id' => $observation->id]
                 + $this->sourceAttributes($item, $identifiers, $originKey));
             $this->syncMedia($source, $item->media);
-            $this->attach($observation, $collectionId, $monitoringRuleId);
+            $this->attach($observation, $collectionId, $monitoringRuleId, $userId);
             if ($created) {
                 $this->recordCandidates($observation);
             }
@@ -340,13 +340,16 @@ final class OccurrencePersister
         return $taxon;
     }
 
-    private function attach(Observation $observation, ?int $collectionId, ?int $monitoringRuleId): void
+    private function attach(Observation $observation, ?int $collectionId, ?int $monitoringRuleId, ?int $userId): void
     {
-        if ($collectionId && DataCollection::find($collectionId)) {
+        if ($collectionId !== null && DataCollection::query()->where('user_id', $userId)->whereKey($collectionId)->exists()) {
             $observation->collections()->syncWithoutDetaching([$collectionId => ['attached_at' => now()]]);
         }
-        if ($monitoringRuleId && MonitoringRule::find($monitoringRuleId)) {
+        if ($monitoringRuleId !== null && MonitoringRule::query()->where('user_id', $userId)->whereKey($monitoringRuleId)->exists()) {
             $observation->monitoringRules()->syncWithoutDetaching([$monitoringRuleId => ['detected_at' => now()]]);
+        }
+        if ($collectionId === null && $monitoringRuleId === null && $userId !== null) {
+            DB::table('user_observations')->insertOrIgnore(['user_id' => $userId, 'observation_id' => $observation->id]);
         }
     }
 

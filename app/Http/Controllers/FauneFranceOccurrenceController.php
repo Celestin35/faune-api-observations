@@ -6,6 +6,7 @@ use App\Services\Biodiversity\Inbound\FauneFranceInboundConnector;
 use App\Services\Biodiversity\OccurrencePersister;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -38,7 +39,12 @@ final class FauneFranceOccurrenceController
                 continue;
             }
             try {
-                $result = $persister->persist($connector->normalizeInbound($validator->validated()));
+                $occurrence = $connector->normalizeInbound($validator->validated());
+                $result = DB::transaction(function () use ($occurrence, $persister) {
+                    $settings = DB::table('account_settings')->sharedLock()->find(1);
+
+                    return $persister->persist($occurrence, userId: $settings->inbound_user_id);
+                });
                 $counts[$result->status]++;
             } catch (\Throwable $exception) {
                 report($exception);

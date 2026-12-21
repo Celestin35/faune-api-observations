@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Observation;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 final class CleanupObservationsCommand extends Command
 {
@@ -24,7 +25,13 @@ final class CleanupObservationsCommand extends Command
 
             return self::SUCCESS;
         }
-        $query->chunkById(500, fn ($items) => Observation::whereKey($items->modelKeys())->delete());
+        $query->chunkById(500, function ($items) use ($query): void {
+            DB::transaction(function () use ($items, $query): void {
+                $batch = Observation::query()->whereKey($items->modelKeys());
+                $batch->orderBy('id')->lockForUpdate()->pluck('id');
+                (clone $query)->whereKey($items->modelKeys())->delete();
+            });
+        });
         $this->info("{$count} observation(s) supprimées.");
 
         return self::SUCCESS;

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -27,6 +29,32 @@ final class Observation extends Model
             'elevation_resolved_at' => 'immutable_datetime',
             'geography_enrichment_attempted_at' => 'immutable_datetime',
         ];
+    }
+
+    #[Scope]
+    protected function visibleTo(Builder $query, int $userId): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->whereHas('owners', fn (Builder $owners) => $owners->whereKey($userId))
+            ->orWhereHas('collections', fn (Builder $collections) => $collections->ownedBy($userId))
+            ->orWhereHas('monitoringRules', fn (Builder $rules) => $rules->ownedBy($userId)));
+    }
+
+    public static function deleteOrphans(iterable $ids): void
+    {
+        foreach (collect($ids)->chunk(500) as $chunk) {
+            // Call inside the transaction that removes the history links. A fresh
+            // statement rechecks ownership after concurrent result writers commit.
+            $observations = self::query()->whereKey($chunk->all());
+            (clone $observations)->orderBy('id')->lockForUpdate()->pluck('id');
+            $observations->whereDoesntHave('collections')->whereDoesntHave('monitoringRules')
+                ->whereDoesntHave('owners')->delete();
+        }
+    }
+
+    public function owners(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_observations');
     }
 
     public function taxon(): BelongsTo

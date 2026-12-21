@@ -44,7 +44,7 @@ final class ObservationSourceResource extends JsonResource
             'sourceCreatedAt' => $this->source_created_at?->toIso8601String(),
             'sourceUpdatedAt' => $this->source_updated_at?->toIso8601String(),
             'publishedAt' => $this->published_at?->toIso8601String(),
-            'importedAt' => $this->created_at?->toIso8601String(),
+            'importedAt' => null,
             'media' => $this->whenLoaded('media', fn (): array => $this->media->map(fn ($media): array => [
                 'type' => $media->media_type,
                 'url' => $media->url,
